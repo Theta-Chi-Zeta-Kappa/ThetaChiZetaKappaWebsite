@@ -5,10 +5,21 @@
   const form = document.getElementById('newsletterSignup');
   const notice = document.getElementById('signupStatus');
   const submit = form.querySelector('button');
+  const nameOptOut = form.elements.namedItem('name_opt_out');
+  const nameFields = ['first_name','last_name'].map(name => form.elements.namedItem(name));
   let settings;
   let widget;
   let token = '';
   let sending = false;
+
+  function updateNameFields() {
+    for (const field of nameFields) {
+      field.disabled = nameOptOut.checked;
+      field.required = !nameOptOut.checked;
+    }
+  }
+  nameOptOut.addEventListener('change', updateNameFields);
+  updateNameFields();
 
   function setToken(value = '') {
     token = value;
@@ -20,8 +31,17 @@
     if (sending || !token || !settings) return;
     const fields = new FormData(form);
     const categories = fields.getAll('category');
+    const name_opt_out = fields.has('name_opt_out');
+    const first_name = String(fields.get('first_name') ?? '').trim();
+    const last_name = String(fields.get('last_name') ?? '').trim();
+    if (!name_opt_out && (!first_name || !last_name)) {
+      notice.textContent = 'Enter your first and last name, or choose not to share your name.';
+      nameFields[first_name ? 1 : 0].focus();
+      return;
+    }
     if (!categories.length) {
-      notice.textContent = 'Choose at least one category.';
+      notice.textContent = 'Choose at least one membership or affiliation option.';
+      form.querySelector('input[name="category"]').focus();
       return;
     }
     sending = true;
@@ -33,6 +53,7 @@
         headers:{'Content-Type':'application/json'},
         body:JSON.stringify({
           email:fields.get('email').trim(), categories, consent:fields.has('consent'),
+          first_name, last_name, name_opt_out,
           consent_version:settings.consent.id, turnstile_token:token
         })
       });

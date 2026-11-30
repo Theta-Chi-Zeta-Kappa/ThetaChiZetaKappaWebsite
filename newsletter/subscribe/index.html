@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Subscribe | Theta Chi Zeta Kappa Newsletter</title>
   <meta name="referrer" content="no-referrer">
-  <link rel="stylesheet" href="https://www.tczk.org/css/newsletter-signup.css?v=20261123">
-  <script src="/js/newsletter-subscribe.js" defer></script>
+  <link rel="stylesheet" href="https://www.tczk.org/css/newsletter-signup.css?v=20261129-names">
+  <script src="/js/newsletter-subscribe.js?v=20261129-names" defer></script>
 </head>
 <body>
   <header class="newsletter-brand"><a href="https://www.tczk.org/newsletter/"><img src="https://www.tczk.org/assets/img/mainlogo-f0ec40d73e.webp" alt=""><span>Theta Chi Zeta Kappa Newsletter</span></a></header>
@@ -16,8 +16,11 @@
     <p id="signupStatus" role="status">Checking signup availability…</p>
     <form id="newsletterSignup" hidden>
       <label class="email">Email address<input name="email" type="email" maxlength="254" autocomplete="email" required></label>
+      <label class="email">First name<input name="first_name" type="text" maxlength="100" autocomplete="given-name" required></label>
+      <label class="email">Last name<input name="last_name" type="text" maxlength="100" autocomplete="family-name" required></label>
+      <label><input type="checkbox" name="name_opt_out"> I prefer not to share my name</label>
       <fieldset>
-        <legend>Choose at least one category</legend>
+        <legend>How are you connected to the chapter? (required)</legend>
         <label><input type="checkbox" name="category" value="alumni"> Alumni</label>
         <label><input type="checkbox" name="category" value="parent"> Parent</label>
         <label><input type="checkbox" name="category" value="active_member"> Active Member</label>

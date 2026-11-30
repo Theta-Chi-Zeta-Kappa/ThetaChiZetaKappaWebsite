@@ -21,7 +21,7 @@ a { color: var(--newsletter-red-dark); }
 .newsletter-action [role=status] { min-height: 1.5em; }
 .newsletter-action form { display: grid; gap: 1rem; }
 .newsletter-action .email { display: grid; gap: .35rem; font-weight: 700; }
-.newsletter-action input[type=email], .newsletter-action fieldset { min-width: 0; width: 100%; padding: .65rem .75rem; border: 1px solid var(--newsletter-border); border-radius: 7px; font: inherit; }
+.newsletter-action input[type=email], .newsletter-action .email input[type=text], .newsletter-action fieldset { min-width: 0; width: 100%; padding: .65rem .75rem; border: 1px solid var(--newsletter-border); border-radius: 7px; font: inherit; }
 .newsletter-action fieldset { margin: 0; }
 .newsletter-action legend { font-weight: 700; }
 .newsletter-action fieldset label { display: inline-block; margin: .2rem .75rem .2rem 0; }
