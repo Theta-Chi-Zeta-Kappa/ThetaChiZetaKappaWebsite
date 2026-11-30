@@ -55,6 +55,7 @@
               <label class="gm-span-2">Campaign<select id="campaignSelect"><option value="">Select a campaign</option></select></label>
               <form id="campaignUpload" class="gm-span-2">
                 <label>Campaign HTML<input id="campaignHtml" type="file" accept=".html,.htm,text/html" required></label>
+                <p class="login-note">To personalize the opening, add <code>&lt;p&gt;{{greeting}}&lt;/p&gt;</code> to your campaign HTML.</p>
                 <p>The chapter footer is added automatically.</p>
                 <button class="secondary-btn" type="submit" disabled>Import HTML</button>
               </form>
@@ -81,6 +82,7 @@
             <section class="campaign-preview" aria-labelledby="previewHeading">
               <h3 id="previewHeading" class="campaign-icon-label"><img src="/assets/admin-icons/email-campaigns/preview.png" alt="" width="20" height="20">Email preview</h3>
               <div class="campaign-preview-toolbar" role="group" aria-label="Preview display">
+                <label>Greeting sample <select id="campaignGreetingPreview"><option value="named">Brother with a name</option><option value="unnamed">Brother without a name</option><option value="general">General subscriber</option></select></label>
                 <button id="previewDesktop" class="secondary-btn campaign-icon-label" type="button" aria-pressed="true"><img src="/assets/admin-icons/email-campaigns/desktop.png" alt="" width="16" height="16">Desktop</button>
                 <button id="previewMobile" class="secondary-btn campaign-icon-label" type="button" aria-pressed="false"><img src="/assets/admin-icons/email-campaigns/mobile.png" alt="" width="16" height="16">Mobile</button>
                 <button id="expandPreview" class="secondary-btn campaign-icon-label" type="button" disabled><img src="/assets/admin-icons/email-campaigns/expand.png" alt="" width="16" height="16">Expand</button>
@@ -172,6 +174,6 @@
   <script src="/js/admin-config.js?v=20260910-public7-1"></script>
   <script src="/js/admin-auth.js?v=20261126-system-admin"></script>
   <script src="/js/admin.js?v=20261123-email-campaigns"></script>
-  <script src="/js/admin-email-campaigns.js?v=20261126-system-admin"></script>
+  <script src="/js/admin-email-campaigns.js?v=20261129-greeting"></script>
 </body>
 </html>

@@ -282,6 +282,8 @@
     const viewport=document.getElementById('previewViewport');
     const frame=document.getElementById('campaignPreviewFrame');
     const previewStatus=document.getElementById('previewStatus');
+    const greetingSample=document.getElementById('campaignGreetingPreview');
+    const sampleText={named:'Dear Brother Example,',unnamed:'Dear Brother,',general:'Hello,'};
     const desktop=document.getElementById('previewDesktop');
     const mobile=document.getElementById('previewMobile');
     const expand=document.getElementById('expandPreview');
@@ -291,6 +293,7 @@
     const cache=new Map();
     let width=660;
     let request=0;
+    let lastLocalPreview=null;
 
     function resize() {
       const scale=Math.min(1,Math.max(0.1,viewport.clientWidth/width));
@@ -309,7 +312,8 @@
       }
       // Templates are inert. Strip navigation before placing the content in the sandbox.
       const template=document.createElement('template');
-      template.innerHTML=html;
+      const greeting=sampleText[greetingSample?.value] || sampleText.named;
+      template.innerHTML=html.replace(/<p>\s*\{\{greeting\}\}\s*<\/p>/gi,()=>'<p>'+greeting+'</p>');
       template.content.querySelectorAll('script,base,meta,iframe,frame,object,embed,form,link,template,animate,animateMotion,animateTransform,set')
         .forEach(node=>node.remove());
       template.content.querySelectorAll('a,area').forEach(node=>{
@@ -320,13 +324,15 @@
       resize();
     }
     async function choose(id) {
+      lastLocalPreview=null;
       const current=++request;
       const html=cache.get(id);
       render(html,html?'Imported HTML preview. External images are blocked and the managed footer is added at send time.':
         id?'Loading the saved draft preview…':'Choose an HTML file to preview it.');
       if(!id) return;
       try {
-        const result=await api(campaignsPath+'/'+encodeURIComponent(id)+'/preview');
+        const sample=encodeURIComponent(greetingSample?.value || 'named');
+        const result=await api(campaignsPath+'/'+encodeURIComponent(id)+'/preview?greeting='+sample);
         if(current===request) render(result.html,'Saved email preview with the managed footer. External images are blocked.');
       } catch(error) {
         if(current!==request || html) return;
@@ -334,6 +340,7 @@
       }
     }
     htmlInput.addEventListener('change',async()=>{
+      lastLocalPreview=null;
       const file=htmlInput.files[0];
       if(!file) return choose(select.value);
       const current=++request;
@@ -345,10 +352,15 @@
         const html=await file.text();
         if(current!==request) return;
         const error=localHtmlError(html);
+        if(!error) lastLocalPreview=html;
         render(error?null:html,error || 'Local file preview. Import the HTML to preview it with the managed footer.');
       } catch {
         if(current===request) render(null,'This file could not be read.');
       }
+    });
+    greetingSample?.addEventListener('change',()=>{
+      if(lastLocalPreview) render(lastLocalPreview,'Local file preview with the selected greeting sample.');
+      else choose(select.value);
     });
     for(const [button,size] of [[desktop,660],[mobile,360]]) {
       button.addEventListener('click',()=>{
