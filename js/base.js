@@ -14,7 +14,34 @@
 
   window.toggleSidebar = toggleSidebar;
 
+  async function updatePublicContact() {
+    try {
+      const response = await fetch('https://tczk-admin-api.jackkinn13.workers.dev/api/public/contact');
+      if (!response.ok) return;
+      const {contact} = await response.json();
+      if (typeof contact?.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email) ||
+          !/^\+[1-9]\d{7,14}$/.test(contact.phone)) return;
+      const sections = '.branding-header, .branding-header-large, .zk-footer-contact';
+      document.querySelectorAll(sections).forEach(section => {
+        section.querySelectorAll('a[href^="mailto:"]').forEach(link => {
+          link.href = 'mailto:' + contact.email;
+          if (link.textContent.includes('@')) link.textContent = contact.email;
+          link.setAttribute('aria-label', 'Email the chapter at ' + contact.email);
+        });
+        section.querySelectorAll('a[href^="tel:"]').forEach(link => {
+          link.href = 'tel:' + contact.phone;
+          link.title = contact.phone;
+          link.setAttribute('aria-label', 'Call the chapter at ' + contact.phone);
+          if (/\d{3}/.test(link.textContent)) link.textContent = contact.phone;
+        });
+      });
+    } catch {
+      // The page's existing contact links are the fallback.
+    }
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
+    updatePublicContact();
     document.querySelectorAll('.hamburger').forEach(function (button) {
       if (!button.hasAttribute('role')) button.setAttribute('role', 'button');
       if (!button.hasAttribute('tabindex')) button.setAttribute('tabindex', '0');
@@ -32,8 +59,9 @@
     // Desktop browsers often have no handler for tel: links. On desktop,
     // copy the chapter phone number instead; phones retain normal tap-to-call.
     document.querySelectorAll('.branding-header a[href^="tel:"]').forEach(function (link) {
-      link.setAttribute('title', '(567) 525-2962');
-      link.setAttribute('aria-label', 'Call Theta Chi Zeta Kappa at (567) 525-2962');
+      var phoneNumber = () => link.getAttribute('href').slice(4);
+      link.setAttribute('title', phoneNumber());
+      link.setAttribute('aria-label', 'Call Theta Chi Zeta Kappa at ' + phoneNumber());
 
       link.addEventListener('click', function (event) {
         var desktopPointer = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -44,14 +72,14 @@
         var original = label ? label.textContent : '';
 
         if (navigator.clipboard && window.isSecureContext) {
-          navigator.clipboard.writeText('(567) 525-2962').then(function () {
+          navigator.clipboard.writeText(phoneNumber()).then(function () {
             if (label) label.textContent = 'Phone copied!';
             window.setTimeout(function () {
               if (label) label.textContent = original;
             }, 1600);
           });
         } else {
-          window.prompt('Chapter phone number:', '(567) 525-2962');
+          window.prompt('Chapter phone number:', phoneNumber());
         }
       });
     });
