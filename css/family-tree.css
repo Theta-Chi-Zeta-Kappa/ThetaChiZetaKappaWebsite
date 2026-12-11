@@ -10,12 +10,16 @@
   --tree-ink: #171717;
   --tree-muted: #666;
   --tree-line: #b7b7b7;
-  --tree-surface: #fff;
+  --tree-surface: #f6f3f1;
   --tree-soft: #f7f7f7;
   color: var(--tree-ink);
   background: var(--tree-surface);
   font-family: Arial, Helvetica, sans-serif;
   line-height: 1.45;
+}
+
+body:has(.family-tree-page) {
+  background-color: #f6f3f1;
 }
 
 .family-tree-page button,
