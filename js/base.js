@@ -21,7 +21,7 @@
       if (header.querySelector('a[href^="mailto:"]')) return;
       const link = document.createElement('a');
       const icon = document.createElement('img');
-      icon.src = '/assets/icons/MAIL-W.svg';
+      icon.src = '/assets/icons/MAIL-C.svg';
       icon.alt = '';
       link.href = 'mailto:' + defaultEmail;
       link.append(icon);
