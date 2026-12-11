@@ -14,7 +14,7 @@
   async function api(path,options={}){
     if(!API_BASE||API_BASE.includes('YOUR-SUBDOMAIN')) throw new Error('Admin API is not configured.');
     const headers=new Headers(options.headers||{});
-    if(options.body!=null&&!headers.has('Content-Type'))headers.set('Content-Type','application/json');
+    if(options.body!=null&&!(options.body instanceof FormData)&&!headers.has('Content-Type'))headers.set('Content-Type','application/json');
     if(!headers.has('Accept'))headers.set('Accept','application/json');
     const t=token();
     if(t)headers.set('Authorization',`Bearer ${t}`);
@@ -83,7 +83,7 @@
     if (!recruitment) return;
     nav.replaceChildren();
     nav.setAttribute('aria-label','Recruitment site navigation');
-    for (const name of ['Images','Events','Contacts']) {
+    for (const name of ['Images','Events','Brothers','Contacts']) {
       const link=document.createElement('a');
       link.className='admin-nav-primary';
       link.href='#'+name.toLowerCase();link.textContent=name;

@@ -81,6 +81,42 @@
     const past=field("Show in past events","checkbox",row.showPast);
     save=()=>({...Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value])),showPast:Number(past.checked),id:row.id,revision:row.revision});
   }
+  function brothers(data,selected) {
+    const profile=data.brothers.find(p=>p.id===selected)||{id:crypto.randomUUID(),revision:0,published:1};
+    const choice=field("Brother profile","",selected||"",[["","Add brother"],...data.brothers.map(p=>[p.id,p.name+(p.published?"":" (hidden)")])]);
+    choice.onchange=()=>{fields.replaceChildren();brothers(data,choice.value);};
+    const inputs={};
+    for(const [key,label] of [["name","Name"],["major","Major"],["gradYear","Graduation year"],["position","Position"]]) {
+      inputs[key]=field(label,"text",profile[key]);inputs[key].maxLength=200;
+    }
+    inputs.name.required=true;
+    const visible=field("Show on Meet the Brothers","checkbox",profile.published);
+    const upload=field("Portrait (JPEG, PNG or WebP, up to 5 MB)","file","");
+    upload.accept="image/jpeg,image/png,image/webp";
+    const preview=document.createElement("img");preview.alt="Portrait preview";
+    preview.hidden=true;fields.append(preview);
+    if(profile.portrait && profile.published){
+      preview.src=window.TCZK_ADMIN_API+"/api/public/recruitment/brothers/"+profile.id+"/photo?v="+profile.portrait;
+      preview.hidden=false;
+    }
+    upload.onchange=()=>{
+      const file=upload.files[0];
+      upload.setCustomValidity(file?.size>5*1024*1024?"Choose an image up to 5 MB.":"");
+      if(file && upload.checkValidity()){
+        const reader=new FileReader();reader.onload=()=>{preview.src=reader.result;preview.hidden=false;};reader.readAsDataURL(file);
+      }
+    };
+    const remove=profile.portrait?field("Remove current portrait","checkbox",false):null;
+    save=()=>{
+      const body=new FormData();
+      for(const [key,input] of Object.entries(inputs))body.set(key,input.value);
+      body.set("id",profile.id);body.set("revision",profile.revision);
+      body.set("published",visible.checked?"1":"0");
+      if(upload.files[0])body.set("photo",upload.files[0]);
+      if(remove?.checked)body.set("removePhoto","1");
+      return body;
+    };
+  }
   function contacts(data) {
     note("These names are public. Both contacts share the chapter recruitment alias. Adding a name does not add a forwarding recipient.");
     note(data.alias || "The recruitment alias is currently unavailable. Visitors can use the interest form.");
@@ -93,7 +129,7 @@
     }
     save=()=>({primaryName:first.value,secondaryName:second.value,revision:data.revision});
   }
-  function section(){return ["events","contacts"].includes(location.hash.slice(1))?location.hash.slice(1):"images";}
+  function section(){return ["events","contacts","brothers"].includes(location.hash.slice(1))?location.hash.slice(1):"images";}
   async function load(selected,message) {
     const stamp=++version, tab=section();
     workspace.hidden=true;notice.textContent="Loading…";fields.replaceChildren();
@@ -104,6 +140,7 @@
       if (stamp!==version) return;
       if (tab==="images") images(data,selected);
       if (tab==="events") events(data,assets,selected);
+      if (tab==="brothers") brothers(data,selected);
       if (tab==="contacts") contacts(data);
       workspace.hidden=false;notice.textContent=message||"";
     } catch(error){if(stamp===version)notice.textContent=error.message;}
@@ -112,8 +149,8 @@
     event.preventDefault();const tab=section(),body=save(),stamp=version;
     const button=form.querySelector("button");button.disabled=true;
     try {
-      await api("/api/admin/recruitment/"+tab,{method:"PUT",body:JSON.stringify(body)});
-      if(stamp===version)await load(body.slot||body.id,"Changes saved.");
+      await api("/api/admin/recruitment/"+tab,{method:"PUT",body:body instanceof FormData?body:JSON.stringify(body)});
+      if(stamp===version)await load(body instanceof FormData?body.get("id"):body.slot||body.id,"Changes saved.");
     } catch(error){if(stamp===version)notice.textContent=error.message;}
     finally {button.disabled=false;}
   };
