@@ -77,13 +77,13 @@
     select.add(new Option('Main site','main'));
     select.add(new Option('Recruitment site','recruitment'));
     select.value=recruitment?'recruitment':'main';
-    select.onchange=()=>location.assign(select.value==='main'?'/admin/dashboard/':'/admin/recruitment/#images');
+    select.onchange=()=>location.assign(select.value==='main'?'/admin/dashboard/':'/admin/recruitment/#brothers');
     label.append(select);
     nav.before(label);
     if (!recruitment) return;
     nav.replaceChildren();
     nav.setAttribute('aria-label','Recruitment site navigation');
-    for (const name of ['Images','Events','Brothers','Contacts']) {
+    for (const name of ['Brothers','Events','Contacts']) {
       const link=document.createElement('a');
       link.className='admin-nav-primary';
       link.href='#'+name.toLowerCase();link.textContent=name;
@@ -92,7 +92,7 @@
     }
     function highlight() {
       for (const link of nav.children) {
-        const active=link.hash===(location.hash||'#images');
+        const active=link.hash===(['#events','#contacts'].includes(location.hash)?location.hash:'#brothers');
         link.classList.toggle('active',active);
         if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
       }

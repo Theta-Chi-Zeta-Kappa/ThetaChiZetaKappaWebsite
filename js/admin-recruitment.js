@@ -17,56 +17,6 @@
   function note(text) {
     const p=document.createElement("p");p.textContent=text;fields.append(p);return p;
   }
-  function images(data,selected) {
-    const row=data.slots.find(x=>x.slot===selected)||data.slots[0];
-    const display=key=>key.replace(/[-_]/g," ").replace(/\.[^.]+$/,"");
-    function gallery(title,items,selectedKey,onSelect) {
-      const heading=document.createElement("h3");heading.textContent=title;fields.append(heading);
-      const search=field("Search "+title.toLowerCase(),"search","");
-      const grid=document.createElement("div");grid.className="recruitment-photo-grid";fields.append(grid);
-      const empty=note("No matching photos.");empty.hidden=true;
-      for(const item of items) {
-        const button=document.createElement("button");button.type="button";
-        button.className="photo-tile";button.setAttribute("aria-pressed",String(item.key===selectedKey));
-        const thumb=document.createElement("img");thumb.src="https://join.tczk.org"+encodeURI(item.path);thumb.alt="";thumb.loading="lazy";
-        const name=document.createElement("span");name.textContent=item.label;
-        button.append(thumb,name);grid.append(button);
-        button.onclick=()=>{
-          for(const tile of grid.children)tile.setAttribute("aria-pressed",String(tile===button));
-          onSelect(item.key);
-        };
-      }
-      search.oninput=()=>{
-        const query=search.value.trim().toLowerCase();
-        for(const tile of grid.children)tile.hidden=!tile.textContent.toLowerCase().includes(query);
-        empty.hidden=Array.from(grid.children).some(tile=>!tile.hidden);
-      };
-    }
-    gallery("Placements",data.slots.map(s=>({key:s.slot,path:s.path,label:display(s.slot)})),row.slot,key=>{
-      fields.replaceChildren();images(data,key);
-      fields.querySelector("[data-placement-title]").focus();
-    });
-    const title=document.createElement("h3");title.dataset.placementTitle="";title.tabIndex=-1;
-    title.textContent="Edit "+display(row.slot);fields.append(title);
-    let selectedPath=row.path;
-    gallery("Photo library",data.assets.map(a=>({key:a.path,path:a.path,label:display(a.path.split("/").pop())})),selectedPath,key=>{
-      selectedPath=key;update();
-    });
-    const preview=document.createElement("img");preview.alt="Selected recruitment image preview";fields.append(preview);
-    const placementLink=document.createElement("a");
-    placementLink.textContent="Preview this placement on the recruitment page";
-    placementLink.target="_blank";placementLink.rel="noopener";fields.append(placementLink);
-    const update=()=>{
-      preview.src="https://join.tczk.org"+encodeURI(selectedPath);
-      const page=row.slot.split("-")[0];
-      const url=new URL(page==="home"?"/":"/"+page+"/","https://join.tczk.org");
-      url.hash=new URLSearchParams({previewSlot:row.slot,image:selectedPath}).toString();
-      placementLink.href=url.href;
-    };update();
-    const alt=field("Alt text","text",row.alt);
-    alt.disabled=Boolean(row.decorative);alt.required=!alt.disabled;
-    save=()=>({slot:row.slot,path:selectedPath,alt:alt.value,revision:row.revision});
-  }
   function events(data,assets,selected) {
     const row=data.events.find(x=>x.id===selected)||{id:crypto.randomUUID(),status:"draft",revision:0};
     const choice=field("Recruitment event","",selected||"",[["","Add event"],...data.events.map(x=>[x.id,x.date+" · "+x.name+" ("+x.status+")"])]);
@@ -83,14 +33,34 @@
   }
   function brothers(data,selected) {
     const profile=data.brothers.find(p=>p.id===selected)||{id:crypto.randomUUID(),revision:0,published:1};
-    const choice=field("Brother profile","",selected||"",[["","Add brother"],...data.brothers.map(p=>[p.id,p.name+(p.published?"":" (hidden)")])]);
+    const choice=field("Brother profile","",selected||"",[["","Add brother"],...data.brothers.map(p=>[p.id,p.name+(p.alumni?" (alumni)":p.published?"":" (hidden)")])]);
     choice.onchange=()=>{fields.replaceChildren();brothers(data,choice.value);};
     const inputs={};
     for(const [key,label] of [["name","Name"],["major","Major"],["gradYear","Graduation year"],["position","Position"]]) {
       inputs[key]=field(label,"text",profile[key]);inputs[key].maxLength=200;
     }
     inputs.name.required=true;
+    const suggestions=document.createElement("datalist");suggestions.id="officer-position-list";
+    const refreshSuggestions=()=>suggestions.replaceChildren(...data.positions.map(name=>new Option(name)));
+    refreshSuggestions();fields.append(suggestions);inputs.position.setAttribute("list",suggestions.id);
     const visible=field("Show on Meet the Brothers","checkbox",profile.published);
+    visible.disabled=Boolean(profile.alumni);
+    if(profile.revision){
+      const statusButton=document.createElement("button");statusButton.type="button";statusButton.className="secondary-btn";
+      statusButton.textContent=profile.alumni?"Restore to active membership":"Mark as alumni";
+      fields.append(statusButton);
+      statusButton.onclick=async()=>{
+        const action=profile.alumni?"restore this member to active status (initially hidden)":"mark this member as alumni and remove their public card and portrait";
+        const name=window.prompt("Type "+profile.name+" to "+action+".");
+        if(name===null)return;
+        if(name.trim()!==profile.name){notice.textContent="The name did not match. Membership status was unchanged.";return;}
+        statusButton.disabled=true;
+        try{
+          await api("/api/admin/recruitment/alumni",{method:"PUT",body:JSON.stringify({id:profile.id,revision:profile.revision,alumni:profile.alumni?0:1,confirmedName:name})});
+          await load(profile.id,profile.alumni?"Restored. Select Show on Meet the Brothers to publish.":"Marked as alumni and removed from Meet the Brothers.");
+        }catch(error){notice.textContent=error.message;}finally{statusButton.disabled=false;}
+      };
+    }
     const upload=field("Portrait (JPEG, PNG or WebP, up to 5 MB)","file","");
     upload.accept="image/jpeg,image/png,image/webp";
     const preview=document.createElement("img");preview.alt="Portrait preview";
@@ -107,6 +77,21 @@
       }
     };
     const remove=profile.portrait?field("Remove current portrait","checkbox",false):null;
+    const orderPanel=document.createElement("details"),summary=document.createElement("summary");
+    summary.textContent="Officer position order";orderPanel.append(summary);fields.prepend(orderPanel);
+    const label=document.createElement("label");label.textContent="Positions, highest priority first (one per line)";
+    const order=document.createElement("textarea");order.rows=9;order.value=data.positions.join("\n");
+    label.append(order);orderPanel.append(label);
+    const orderButton=document.createElement("button");orderButton.type="button";orderButton.className="secondary-btn";orderButton.textContent="Save position order";orderPanel.append(orderButton);
+    orderButton.onclick=async()=>{
+      const positions=order.value.split("\n").map(p=>p.trim()).filter(Boolean);
+      orderButton.disabled=true;
+      try{
+        await api("/api/admin/recruitment/position-order",{method:"PUT",body:JSON.stringify({positions,revision:data.orderRevision})});
+        data.positions=positions;data.orderRevision++;refreshSuggestions();
+        notice.textContent="Position order saved.";
+      }catch(error){notice.textContent=error.message;}finally{orderButton.disabled=false;}
+    };
     save=()=>{
       const body=new FormData();
       for(const [key,input] of Object.entries(inputs))body.set(key,input.value);
@@ -129,7 +114,7 @@
     }
     save=()=>({primaryName:first.value,secondaryName:second.value,revision:data.revision});
   }
-  function section(){return ["events","contacts","brothers"].includes(location.hash.slice(1))?location.hash.slice(1):"images";}
+  function section(){return ["events","contacts","brothers"].includes(location.hash.slice(1))?location.hash.slice(1):"brothers";}
   async function load(selected,message) {
     const stamp=++version, tab=section();
     workspace.hidden=true;notice.textContent="Loading…";fields.replaceChildren();
@@ -138,7 +123,6 @@
       const data=await api("/api/admin/recruitment/"+tab);
       const assets=tab==="events"?(await api("/api/admin/recruitment/images")).assets:[];
       if (stamp!==version) return;
-      if (tab==="images") images(data,selected);
       if (tab==="events") events(data,assets,selected);
       if (tab==="brothers") brothers(data,selected);
       if (tab==="contacts") contacts(data);
@@ -147,7 +131,7 @@
   }
   form.onsubmit=async event=>{
     event.preventDefault();const tab=section(),body=save(),stamp=version;
-    const button=form.querySelector("button");button.disabled=true;
+    const button=form.querySelector('button[type="submit"]');button.disabled=true;
     try {
       await api("/api/admin/recruitment/"+tab,{method:"PUT",body:body instanceof FormData?body:JSON.stringify(body)});
       if(stamp===version)await load(body instanceof FormData?body.get("id"):body.slot||body.id,"Changes saved.");
