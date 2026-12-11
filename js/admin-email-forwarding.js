@@ -23,7 +23,7 @@
     fields.destination.disabled=automatic||!systemAdmin&&!officer;
     fields.enabled.checked=route.config.enabled;
     fields.enabled.disabled=!systemAdmin;
-    fields.publicEmail.value=route.config.publicEmail;
+    fields.publicEmail.value=route.config.publicEmail||(route.id==="president"?route.config.address:"");
     fields.publicPhone.value=route.config.publicPhone;
     fields.publishContact.checked=data.contactRoute===route.id;
     contactFields.hidden=!officer;
@@ -50,12 +50,20 @@
     event.preventDefault();
     const item=data.routes.find(route=>route.id===fields.route.value);
     if(!item) return;
+    let phone=fields.publicPhone.value.trim().replace(/[\s().-]/g,"");
+    if(/^\d{10}$/.test(phone)) phone="+1"+phone;
+    else if(/^1\d{10}$/.test(phone)) phone="+"+phone;
+    if(systemAdmin&&phone&&!/^\+[1-9]\d{7,14}$/.test(phone)){
+      status.textContent="Enter a 10-digit US phone number or an international number starting with + and the country code.";
+      fields.publicPhone.focus();
+      return;
+    }
     fields.save.disabled=true;
     fields.route.disabled=true;
     try{
       const body={id:item.id,revision:item.revision,destination:fields.destination.value};
       if(systemAdmin) Object.assign(body,{enabled:fields.enabled.checked,
-        publicEmail:fields.publicEmail.value.trim(),publicPhone:fields.publicPhone.value.trim(),
+        publicEmail:fields.publicEmail.value.trim(),publicPhone:phone,
         publishContact:fields.publishContact.checked});
       await auth.api(endpoint,{method:"PUT",body:JSON.stringify(body)});
       await load(item.id);

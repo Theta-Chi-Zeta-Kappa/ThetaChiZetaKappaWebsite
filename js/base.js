@@ -15,19 +15,34 @@
   window.toggleSidebar = toggleSidebar;
 
   async function updatePublicContact() {
+    const sections = document.querySelectorAll('.branding-header, .branding-header-large, .zk-footer-contact');
+    const defaultEmail = 'president@tczk.org';
+    document.querySelectorAll('.branding-header').forEach(header => {
+      if (header.querySelector('a[href^="mailto:"]')) return;
+      const link = document.createElement('a');
+      const icon = document.createElement('img');
+      icon.src = '/assets/icons/MAIL-W.svg';
+      icon.alt = '';
+      link.href = 'mailto:' + defaultEmail;
+      link.append(icon);
+      header.append(link);
+    });
+    function updateEmail(email) {
+      sections.forEach(section => section.querySelectorAll('a[href^="mailto:"]').forEach(link => {
+        link.href = 'mailto:' + email;
+        if (link.textContent.includes('@')) link.textContent = email;
+        link.setAttribute('aria-label', 'Email the chapter at ' + email);
+      }));
+    }
+    updateEmail(defaultEmail);
     try {
       const response = await fetch('https://tczk-admin-api.jackkinn13.workers.dev/api/public/contact');
       if (!response.ok) return;
       const {contact} = await response.json();
       if (typeof contact?.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email) ||
           !/^\+[1-9]\d{7,14}$/.test(contact.phone)) return;
-      const sections = '.branding-header, .branding-header-large, .zk-footer-contact';
-      document.querySelectorAll(sections).forEach(section => {
-        section.querySelectorAll('a[href^="mailto:"]').forEach(link => {
-          link.href = 'mailto:' + contact.email;
-          if (link.textContent.includes('@')) link.textContent = contact.email;
-          link.setAttribute('aria-label', 'Email the chapter at ' + contact.email);
-        });
+      updateEmail(contact.email);
+      sections.forEach(section => {
         section.querySelectorAll('a[href^="tel:"]').forEach(link => {
           link.href = 'tel:' + contact.phone;
           link.title = contact.phone;

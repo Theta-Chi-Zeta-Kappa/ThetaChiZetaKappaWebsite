@@ -66,6 +66,17 @@
   }
 
   function applyRoleUI(user){
+    const footer=document.querySelector('.admin-logout');
+    if(footer&&!footer.querySelector('[data-system-admin-support]')){
+      const link=document.createElement('a');
+      link.href='mailto:admin@tczk.org';
+      link.textContent='Contact System Admins';
+      link.dataset.systemAdminSupport='';
+      const logout=footer.querySelector('[data-admin-logout]');
+      footer.insertBefore(link,logout?.parentElement===footer?logout:null);
+    }
+    const support=footer?.querySelector('[data-system-admin-support]');
+    if(support) support.hidden=!['admin','editor'].includes(user?.role);
     document.querySelectorAll('[data-admin-only]').forEach(el=>{el.hidden=user?.role!=='admin'||Number(user?.priority)>2;});
     document.querySelectorAll('[data-primary-only]').forEach(el=>{el.hidden=!([0,1].includes(user?.priority));});
   }

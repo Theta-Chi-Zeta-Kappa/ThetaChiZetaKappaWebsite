@@ -123,4 +123,17 @@
     const logout=footerLink('/admin/','Log Out','logout');logout.dataset.adminLogout='';
     footer.append(settings,logout);
   }
+  if (path === '/admin/settings/') {
+    document.querySelectorAll('.accounts-panel > .panel-head').forEach(header => {
+      const heading = header.querySelector('h3');
+      if (!heading) return;
+      const panel = header.parentElement;
+      const details = document.createElement('details');
+      const summary = document.createElement('summary');
+      summary.className = 'settings-section-heading';
+      summary.append(heading);
+      details.append(summary, ...panel.childNodes);
+      panel.append(details);
+    });
+  }
 })();
