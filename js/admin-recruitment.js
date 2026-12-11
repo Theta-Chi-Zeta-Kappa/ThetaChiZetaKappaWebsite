@@ -1,0 +1,93 @@
+(() => {
+  const api=window.TCZKAdminAuth.api;
+  const fields=document.querySelector("#fields"), notice=document.querySelector("#notice");
+  const workspace=document.querySelector("#workspace"), form=document.querySelector("#editor");
+  let version=0, save;
+
+  function field(label,type,value,choices) {
+    const wrap=document.createElement("label");
+    wrap.textContent=label;
+    const input=document.createElement(choices?"select":type==="textarea"?"textarea":"input");
+    if (choices) for (const [id,text] of choices) input.add(new Option(text,id));
+    else if (type!=="textarea") input.type=type;
+    if (type==="checkbox") input.checked=Boolean(value);
+    else input.value=value??"";
+    wrap.append(input); fields.append(wrap); return input;
+  }
+  function note(text) {
+    const p=document.createElement("p");p.textContent=text;fields.append(p);return p;
+  }
+  function images(data,selected) {
+    const row=data.slots.find(x=>x.slot===selected)||data.slots[0];
+    const slots=field("Placement","",row.slot,data.slots.map(x=>[x.slot,x.slot]));
+    slots.onchange=()=>{fields.replaceChildren();images(data,slots.value);};
+    const path=field("Repository image","",row.path,data.assets.map(x=>[x.path,x.path.split("/").pop()]));
+    const preview=document.createElement("img");preview.alt="Selected recruitment image preview";fields.append(preview);
+    const placementLink=document.createElement("a");
+    placementLink.textContent="Preview this placement on the recruitment page";
+    placementLink.target="_blank";placementLink.rel="noopener";fields.append(placementLink);
+    const update=()=>{
+      preview.src="https://join.tczk.org"+encodeURI(path.value);
+      const page=row.slot.split("-")[0];
+      const url=new URL(page==="home"?"/":"/"+page+"/","https://join.tczk.org");
+      url.hash=new URLSearchParams({previewSlot:row.slot,image:path.value}).toString();
+      placementLink.href=url.href;
+    };path.onchange=update;update();
+    const alt=field("Alt text","text",row.alt);
+    alt.disabled=Boolean(row.decorative);alt.required=!alt.disabled;
+    save=()=>({slot:row.slot,path:path.value,alt:alt.value,revision:row.revision});
+  }
+  function events(data,assets,selected) {
+    const row=data.events.find(x=>x.id===selected)||{id:crypto.randomUUID(),status:"draft",revision:0};
+    const choice=field("Recruitment event","",selected||"",[["","Add event"],...data.events.map(x=>[x.id,x.date+" · "+x.name+" ("+x.status+")"])]);
+    choice.onchange=()=>{fields.replaceChildren();events(data,assets,choice.value);};
+    note("Times are local to America/New_York. Leave both times empty for an all-day event.");
+    const inputs={};
+    for (const [key,label,type] of [["name","Title","text"],["date","Date","date"],["start","Start time","time"],["end","End time","time"],["location","Location","text"],["description","Description","textarea"],["link","Optional event link","url"]]) {
+      inputs[key]=field(label,type,row[key]);inputs[key].required=["date","name"].includes(key);
+    }
+    inputs.image=field("Event photo","",""+(row.image||""),[["","Chapter logo"],...assets.map(x=>[x.path,x.path.split("/").pop()])]);
+    inputs.status=field("Publication status","",row.status,["draft","published","archived"].map(x=>[x,x]));
+    const past=field("Show in past events","checkbox",row.showPast);
+    save=()=>({...Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value])),showPast:Number(past.checked),id:row.id,revision:row.revision});
+  }
+  function contacts(data) {
+    note("These names are public. Both contacts share the chapter recruitment alias. Adding a name does not add a forwarding recipient.");
+    note(data.alias || "The recruitment alias is currently unavailable. Visitors can use the interest form.");
+    const first=field("Primary recruitment chair","text",data.primaryName);first.required=true;
+    const second=field("Secondary public contact (optional)","text",data.secondaryName);
+    const p=note("P0 and P1 administrators manage the single private forwarding destination in Site Tools.");
+    const user=window.TCZKAdminAuth.storedUser();
+    if (user?.role==="admin" && [0,1].includes(Number(user.priority))) {
+      const link=document.createElement("a");link.href="/admin/settings/";link.textContent="Open Site Tools";p.append(" ",link);
+    }
+    save=()=>({primaryName:first.value,secondaryName:second.value,revision:data.revision});
+  }
+  function section(){return ["events","contacts"].includes(location.hash.slice(1))?location.hash.slice(1):"images";}
+  async function load(selected,message) {
+    const stamp=++version, tab=section();
+    workspace.hidden=true;notice.textContent="Loading…";fields.replaceChildren();
+    document.querySelector("#sectionTitle").textContent="Recruitment · "+tab;
+    try {
+      const data=await api("/api/admin/recruitment/"+tab);
+      const assets=tab==="events"?(await api("/api/admin/recruitment/images")).assets:[];
+      if (stamp!==version) return;
+      if (tab==="images") images(data,selected);
+      if (tab==="events") events(data,assets,selected);
+      if (tab==="contacts") contacts(data);
+      workspace.hidden=false;notice.textContent=message||"";
+    } catch(error){if(stamp===version)notice.textContent=error.message;}
+  }
+  form.onsubmit=async event=>{
+    event.preventDefault();const tab=section(),body=save(),stamp=version;
+    const button=form.querySelector("button");button.disabled=true;
+    try {
+      await api("/api/admin/recruitment/"+tab,{method:"PUT",body:JSON.stringify(body)});
+      if(stamp===version)await load(body.slot||body.id,"Changes saved.");
+    } catch(error){if(stamp===version)notice.textContent=error.message;}
+    finally {button.disabled=false;}
+  };
+  window.addEventListener("hashchange",()=>load());
+  load();
+})();
+

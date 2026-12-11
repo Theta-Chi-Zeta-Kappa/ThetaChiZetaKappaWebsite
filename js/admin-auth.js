@@ -55,6 +55,15 @@
       sessionStorage.setItem(USER_KEY,JSON.stringify(data.user||{}));
       updateUserUI(data.user);
       applyRoleUI(data.user);
+      const bar=document.querySelector('.admin-topbar');
+      if (bar && !bar.querySelector('[data-recruitment-menu]')) {
+        api('/api/admin/recruitment/access').then(() => {
+          const menu=document.createElement('details');
+          menu.dataset.recruitmentMenu='';
+          menu.innerHTML='<summary>Recruitment</summary><nav aria-label="Recruitment"><a href="/admin/recruitment/#images">Images</a><a href="/admin/recruitment/#events">Events</a><a href="/admin/recruitment/#contacts">Contacts</a></nav>';
+          bar.append(menu);
+        }).catch(() => {});
+      }
       const required=document.body.dataset.adminRole;
       if(required&&data.user?.role!==required){location.replace('/admin/dashboard/');return null;}
       return data;
