@@ -7,5 +7,9 @@
 <section class="panel" id="workspace" hidden><form id="editor">
 <div id="fields"></div><button type="submit" class="primary-btn">Save changes</button></form></section>
 </div></main></div>
-<style>#workspace{padding:1.5rem;max-width:48rem}#fields label{display:grid;gap:.25rem;margin:.75rem 0}#fields input,#fields textarea,#fields select{font:inherit;padding:.5rem;max-width:100%}#fields img{display:block;max-width:100%;width:22rem;max-height:15rem;object-fit:contain}#fields input[type=checkbox]{justify-self:start}</style>
-<script src="/js/admin-config.js"></script><script src="/js/admin-auth.js"></script><script src="/js/admin.js"></script><script src="/js/admin-recruitment.js"></script></body></html>
+<style>#workspace{padding:1.5rem;max-width:48rem}#fields label{display:grid;gap:.25rem;margin:.75rem 0}#fields input,#fields textarea,#fields select{font:inherit;padding:.5rem;max-width:100%}#fields img{display:block;max-width:100%;width:22rem;max-height:15rem;object-fit:contain}#fields input[type=checkbox]{justify-self:start}#workspace{max-width:75rem}#fields .recruitment-photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:.65rem;margin-bottom:1rem}
+#fields .photo-tile{background:white;color:inherit;border:2px solid #ddd;border-radius:.5rem;overflow:hidden;padding:0;cursor:pointer;text-align:left;font:inherit}
+#fields .photo-tile[aria-pressed=true]{border-color:#851b32;box-shadow:0 0 0 1px #851b32}
+#fields .photo-tile img{width:100%;aspect-ratio:4/3;object-fit:cover}#fields .photo-tile span{display:block;padding:.45rem;text-transform:capitalize;overflow-wrap:anywhere}
+</style>
+<script src="/js/admin-config.js"></script><script src="/js/admin-auth.js?v=site-switcher"></script><script src="/js/admin.js"></script><script src="/js/admin-recruitment.js?v=gallery-controls"></script></body></html>

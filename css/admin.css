@@ -227,7 +227,5 @@ body[data-admin-protected] a:focus-visible,body[data-admin-protected] button:foc
 @media(max-width:640px){.ops-form-two{grid-template-columns:1fr}.ops-heading{align-items:flex-start;flex-direction:column}.ops-review-link{align-self:flex-start}.ops-card-content{padding:19px}.ops-card-banner{padding:18px;min-height:99px}.ops-card-icon{height:52px;width:54px;flex-basis:54px;padding-right:12px}.ops-secondary-panel{padding:18px!important}.ops-panel-heading{align-items:flex-start;flex-direction:column}.admin-content{padding:16px 13px}.admin-topbar h1{font-size:15px}}
 @media(prefers-reduced-motion:reduce){.admin-nav-chevron,.ops-dropzone{transition:none}}
 
-.admin-topbar [data-recruitment-menu]{position:relative;margin-inline:.5rem}
-[data-recruitment-menu] summary{cursor:pointer;font-weight:700}
-[data-recruitment-menu] nav{position:absolute;right:0;top:100%;min-width:9rem;z-index:20;background:white;padding:.5rem;border:1px solid #ddd;border-radius:.4rem;box-shadow:0 .4rem 1rem #0002}
-[data-recruitment-menu] nav a{display:block;padding:.4rem .6rem;color:inherit}
+[data-site-switcher]{display:grid;gap:.35rem;padding:.65rem 1rem;color:inherit;font-size:.85rem;font-weight:700}
+[data-site-switcher] select{font:inherit;border-radius:.4rem;padding:.5rem;width:100%}

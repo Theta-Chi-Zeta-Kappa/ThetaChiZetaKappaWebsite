@@ -55,15 +55,7 @@
       sessionStorage.setItem(USER_KEY,JSON.stringify(data.user||{}));
       updateUserUI(data.user);
       applyRoleUI(data.user);
-      const bar=document.querySelector('.admin-topbar');
-      if (bar && !bar.querySelector('[data-recruitment-menu]')) {
-        api('/api/admin/recruitment/access').then(() => {
-          const menu=document.createElement('details');
-          menu.dataset.recruitmentMenu='';
-          menu.innerHTML='<summary>Recruitment</summary><nav aria-label="Recruitment"><a href="/admin/recruitment/#images">Images</a><a href="/admin/recruitment/#events">Events</a><a href="/admin/recruitment/#contacts">Contacts</a></nav>';
-          bar.append(menu);
-        }).catch(() => {});
-      }
+      api('/api/admin/recruitment/access').then(installSiteSwitcher).catch(() => {});
       const required=document.body.dataset.adminRole;
       if(required&&data.user?.role!==required){location.replace('/admin/dashboard/');return null;}
       return data;
@@ -72,6 +64,42 @@
       redirectToLogin();
       return null;
     }
+  }
+
+  function installSiteSwitcher() {
+    const nav=document.querySelector('.admin-sidebar .admin-nav');
+    if (!nav || document.querySelector('[data-site-switcher]')) return;
+    const recruitment=location.pathname.startsWith('/admin/recruitment/');
+    const label=document.createElement('label');
+    label.dataset.siteSwitcher='';
+    label.textContent='Manage site';
+    const select=document.createElement('select');
+    select.add(new Option('Main site','main'));
+    select.add(new Option('Recruitment site','recruitment'));
+    select.value=recruitment?'recruitment':'main';
+    select.onchange=()=>location.assign(select.value==='main'?'/admin/dashboard/':'/admin/recruitment/#images');
+    label.append(select);
+    nav.before(label);
+    if (!recruitment) return;
+    nav.replaceChildren();
+    nav.setAttribute('aria-label','Recruitment site navigation');
+    for (const name of ['Images','Events','Contacts']) {
+      const link=document.createElement('a');
+      link.className='admin-nav-primary';
+      link.href='#'+name.toLowerCase();link.textContent=name;
+      link.onclick=()=>{if(document.body.classList.contains('admin-mobile-nav-open'))document.querySelector('[data-admin-menu]')?.click();};
+      nav.append(link);
+    }
+    function highlight() {
+      for (const link of nav.children) {
+        const active=link.hash===(location.hash||'#images');
+        link.classList.toggle('active',active);
+        if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
+      }
+    }
+    highlight();window.addEventListener('hashchange',highlight);
+    const settings=document.querySelector('.admin-logout a[href="/admin/settings/"]');
+    if(settings)settings.remove();
   }
 
   function applyRoleUI(user){

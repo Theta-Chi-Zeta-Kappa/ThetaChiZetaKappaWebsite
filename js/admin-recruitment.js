@@ -19,23 +19,53 @@
   }
   function images(data,selected) {
     const row=data.slots.find(x=>x.slot===selected)||data.slots[0];
-    const slots=field("Placement","",row.slot,data.slots.map(x=>[x.slot,x.slot]));
-    slots.onchange=()=>{fields.replaceChildren();images(data,slots.value);};
-    const path=field("Repository image","",row.path,data.assets.map(x=>[x.path,x.path.split("/").pop()]));
+    const display=key=>key.replace(/[-_]/g," ").replace(/\.[^.]+$/,"");
+    function gallery(title,items,selectedKey,onSelect) {
+      const heading=document.createElement("h3");heading.textContent=title;fields.append(heading);
+      const search=field("Search "+title.toLowerCase(),"search","");
+      const grid=document.createElement("div");grid.className="recruitment-photo-grid";fields.append(grid);
+      const empty=note("No matching photos.");empty.hidden=true;
+      for(const item of items) {
+        const button=document.createElement("button");button.type="button";
+        button.className="photo-tile";button.setAttribute("aria-pressed",String(item.key===selectedKey));
+        const thumb=document.createElement("img");thumb.src="https://join.tczk.org"+encodeURI(item.path);thumb.alt="";thumb.loading="lazy";
+        const name=document.createElement("span");name.textContent=item.label;
+        button.append(thumb,name);grid.append(button);
+        button.onclick=()=>{
+          for(const tile of grid.children)tile.setAttribute("aria-pressed",String(tile===button));
+          onSelect(item.key);
+        };
+      }
+      search.oninput=()=>{
+        const query=search.value.trim().toLowerCase();
+        for(const tile of grid.children)tile.hidden=!tile.textContent.toLowerCase().includes(query);
+        empty.hidden=Array.from(grid.children).some(tile=>!tile.hidden);
+      };
+    }
+    gallery("Placements",data.slots.map(s=>({key:s.slot,path:s.path,label:display(s.slot)})),row.slot,key=>{
+      fields.replaceChildren();images(data,key);
+      fields.querySelector("[data-placement-title]").focus();
+    });
+    const title=document.createElement("h3");title.dataset.placementTitle="";title.tabIndex=-1;
+    title.textContent="Edit "+display(row.slot);fields.append(title);
+    let selectedPath=row.path;
+    gallery("Photo library",data.assets.map(a=>({key:a.path,path:a.path,label:display(a.path.split("/").pop())})),selectedPath,key=>{
+      selectedPath=key;update();
+    });
     const preview=document.createElement("img");preview.alt="Selected recruitment image preview";fields.append(preview);
     const placementLink=document.createElement("a");
     placementLink.textContent="Preview this placement on the recruitment page";
     placementLink.target="_blank";placementLink.rel="noopener";fields.append(placementLink);
     const update=()=>{
-      preview.src="https://join.tczk.org"+encodeURI(path.value);
+      preview.src="https://join.tczk.org"+encodeURI(selectedPath);
       const page=row.slot.split("-")[0];
       const url=new URL(page==="home"?"/":"/"+page+"/","https://join.tczk.org");
-      url.hash=new URLSearchParams({previewSlot:row.slot,image:path.value}).toString();
+      url.hash=new URLSearchParams({previewSlot:row.slot,image:selectedPath}).toString();
       placementLink.href=url.href;
-    };path.onchange=update;update();
+    };update();
     const alt=field("Alt text","text",row.alt);
     alt.disabled=Boolean(row.decorative);alt.required=!alt.disabled;
-    save=()=>({slot:row.slot,path:path.value,alt:alt.value,revision:row.revision});
+    save=()=>({slot:row.slot,path:selectedPath,alt:alt.value,revision:row.revision});
   }
   function events(data,assets,selected) {
     const row=data.events.find(x=>x.id===selected)||{id:crypto.randomUUID(),status:"draft",revision:0};
