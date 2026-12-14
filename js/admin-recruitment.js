@@ -48,7 +48,13 @@
         const body={id:row.id,revision:row.revision,showPast:Number(showPast.checked)};
         for(const [key,input] of Object.entries(inputs))body[key]=input.value;
         try{await api("/api/admin/recruitment/events",{method:"PUT",body:JSON.stringify(body)});await load(row.id,"Changes saved.");}
-        catch(error){notice.textContent=error.message;}finally{submit.disabled=false;}
+        catch(error){
+          if(details.tagName==="DIALOG"){
+            const message=edit.querySelector('[role="alert"]')||node("p","",edit);
+            message.setAttribute("role","alert");
+            message.textContent=error.message;
+          }else notice.textContent=error.message;
+        }finally{submit.disabled=false;}
       };
       if(row.revision){
         const del=node("button","Delete event permanently",edit);del.type="button";del.className="danger-btn";
@@ -60,14 +66,42 @@
         };
       }
     }
-    const add=node("details","",board);node("summary","Add event",add);editor(add,{id:crypto.randomUUID(),revision:0,status:"draft"});
+    function addEventCard(grid) {
+      const launch=node("button","",grid);
+      launch.type="button";
+      launch.className="add-event-card";
+      launch.setAttribute("aria-haspopup","dialog");
+      node("span","+",launch).setAttribute("aria-hidden","true");
+      node("strong","Add Event",launch);
+      launch.onclick=()=>{
+        const dialog=node("dialog","",board);
+        dialog.className="event-dialog";
+        dialog.setAttribute("aria-labelledby","add-event-title");
+        node("h3","Add Event",dialog).id="add-event-title";
+        editor(dialog,{id:crypto.randomUUID(),revision:0,status:"draft"});
+        const cancel=node("button","Cancel",dialog);
+        cancel.type="button";
+        cancel.onclick=()=>dialog.close();
+        function outside(event){
+          const rect=dialog.getBoundingClientRect();
+          return event.target===dialog && (event.clientX<rect.left || event.clientX>rect.right ||
+            event.clientY<rect.top || event.clientY>rect.bottom);
+        }
+        let startedOutside=false;
+        dialog.onpointerdown=event=>{startedOutside=outside(event);};
+        dialog.onclick=event=>{if(startedOutside && outside(event))dialog.close();};
+        dialog.onclose=()=>{dialog.remove();launch.focus();};
+        dialog.showModal();
+      };
+    }
     const sorted=[...data.events].sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start)||a.name.localeCompare(b.name));
     for(const [heading,rows] of [["Upcoming events",sorted.filter(e=>!past(e))],["Past events",sorted.filter(past).reverse()]]){
       node("h3",heading,board);const grid=node("div","",board);grid.className="recruit-event-grid";
-      if(!rows.length)node("p","No "+heading.toLowerCase()+".",grid);
+      if(heading==="Upcoming events")addEventCard(grid);
+      else if(!rows.length)node("p","No "+heading.toLowerCase()+".",grid);
       for(const row of rows){
         const card=node("article","",grid);
-        const image=node("img","",card);image.src="/assets/admin-icons/recruitment-event.png";image.alt="";
+        const image=node("img","",card);image.src="/assets/admin-icons/recruitment-event.webp";image.alt="";
         node("h4",row.name,card);
         node("p",row.date+(row.endDate?" – "+row.endDate:"")+" · "+(row.start?(row.start+(row.end?" – "+row.end:"")+" ET"):"All day"),card);
         const details=node("details","",card);node("summary","Edit event · "+row.status,details);
