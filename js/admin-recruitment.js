@@ -79,8 +79,9 @@
         dialog.setAttribute("aria-labelledby","add-event-title");
         node("h3","Add Event",dialog).id="add-event-title";
         editor(dialog,{id:crypto.randomUUID(),revision:0,status:"draft"});
-        const cancel=node("button","Cancel",dialog);
+        const cancel=node("button","Cancel",dialog.querySelector("form"));
         cancel.type="button";
+        cancel.className="secondary-btn";
         cancel.onclick=()=>dialog.close();
         function outside(event){
           const rect=dialog.getBoundingClientRect();
