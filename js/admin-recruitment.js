@@ -4,7 +4,7 @@
   const workspace=document.querySelector("#workspace"), form=document.querySelector("#editor");
   let version=0, save;
 
-  function field(label,type,value,choices) {
+  function field(label,type,value,choices,parent=fields) {
     const wrap=document.createElement("label");
     wrap.textContent=label;
     const input=document.createElement(choices?"select":type==="textarea"?"textarea":"input");
@@ -12,24 +12,68 @@
     else if (type!=="textarea") input.type=type;
     if (type==="checkbox") input.checked=Boolean(value);
     else input.value=value??"";
-    wrap.append(input); fields.append(wrap); return input;
+    wrap.append(input); parent.append(wrap); return input;
   }
   function note(text) {
     const p=document.createElement("p");p.textContent=text;fields.append(p);return p;
   }
   function events(data,assets,selected) {
-    const row=data.events.find(x=>x.id===selected)||{id:crypto.randomUUID(),status:"draft",revision:0};
-    const choice=field("Recruitment event","",selected||"",[["","Add event"],...data.events.map(x=>[x.id,x.date+" · "+x.name+" ("+x.status+")"])]);
-    choice.onchange=()=>{fields.replaceChildren();events(data,assets,choice.value);};
-    note("Times are local to America/New_York. Leave both times empty for an all-day event.");
-    const inputs={};
-    for (const [key,label,type] of [["name","Title","text"],["date","Date","date"],["start","Start time","time"],["end","End time","time"],["location","Location","text"],["description","Description","textarea"],["link","Optional event link","url"]]) {
-      inputs[key]=field(label,type,row[key]);inputs[key].required=["date","name"].includes(key);
+    const board=document.createElement("div");board.id="eventBoard";workspace.append(board);
+    function node(tag,text,parent){const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;}
+    node("h3","Calendar suffixes",board);
+    node("p","(R) imports an event as a recruitment draft. (D) is reserved for Discord. (R) (D) includes both markers. Unmarked events stay off the recruitment calendar.",board);
+    node("p",data.sync?.last_success?"Last calendar import: "+data.sync.last_success+" UTC":"Waiting for the first calendar sync.",board);
+    const now=new Date();
+    const day=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).format(now);
+    const time=new Intl.DateTimeFormat("en-GB",{timeZone:"America/New_York",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(now);
+    function past(e){const last=e.endDate||e.date;return last<day || (last===day && e.end && e.end<=time);}
+    function editor(details,row){
+      const edit=document.createElement("form");details.append(edit);
+      const inputs={};
+      for(const [k,label,type] of [["name","Title","text"],["date","Date","date"],["endDate","End date (if different)","date"],["start","Start time","time"],["end","End time","time"],["location","Location","text"],["description","Description","textarea"],["link","Optional event link","url"]]){
+        inputs[k]=field(label,type,row[k],null,edit);inputs[k].required=["name","date"].includes(k);
+      }
+      if(row.calendar_source){
+        const source=JSON.parse(row.calendar_source);
+        const reset=node("button","Use current calendar details",edit);reset.type="button";
+        reset.onclick=()=>{for(const k of Object.keys(source))if(inputs[k])inputs[k].value=source[k];};
+      }
+      inputs.status=field("Publication status","",row.status,["draft","published","archived"].map(k=>[k,k]),edit);
+      if(row.calendar_active===0){inputs.status.querySelector('[value="published"]').disabled=true;node("p","Withdrawn from the calendar.",edit);}
+      inputs.image=field("Public event photo","",row.image||"",[["","Chapter logo"],...assets.map(a=>[a.path,a.path.split("/").pop()])],edit);
+      const showPast=field("Show in past events","checkbox",row.showPast,null,edit);
+      const submit=node("button","Save changes",edit);submit.type="submit";submit.className="primary-btn";
+      edit.onsubmit=async event=>{
+        event.preventDefault();submit.disabled=true;
+        const body={id:row.id,revision:row.revision,showPast:Number(showPast.checked)};
+        for(const [key,input] of Object.entries(inputs))body[key]=input.value;
+        try{await api("/api/admin/recruitment/events",{method:"PUT",body:JSON.stringify(body)});await load(row.id,"Changes saved.");}
+        catch(error){notice.textContent=error.message;}finally{submit.disabled=false;}
+      };
+      if(row.revision){
+        const del=node("button","Delete event permanently",edit);del.type="button";del.className="danger-btn";
+        del.onclick=async()=>{
+          if(!confirm('Permanently delete "'+row.name+'"? Calendar sync will not reimport this occurrence.'))return;
+          del.disabled=true;
+          try{await api("/api/admin/recruitment/delete-event",{method:"PUT",body:JSON.stringify({id:row.id,revision:row.revision})});await load(null,"Event deleted.");}
+          catch(error){notice.textContent=error.message;}finally{del.disabled=false;}
+        };
+      }
     }
-    inputs.image=field("Event photo","",""+(row.image||""),[["","Chapter logo"],...assets.map(x=>[x.path,x.path.split("/").pop()])]);
-    inputs.status=field("Publication status","",row.status,["draft","published","archived"].map(x=>[x,x]));
-    const past=field("Show in past events","checkbox",row.showPast);
-    save=()=>({...Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value])),showPast:Number(past.checked),id:row.id,revision:row.revision});
+    const add=node("details","",board);node("summary","Add event",add);editor(add,{id:crypto.randomUUID(),revision:0,status:"draft"});
+    const sorted=[...data.events].sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start)||a.name.localeCompare(b.name));
+    for(const [heading,rows] of [["Upcoming events",sorted.filter(e=>!past(e))],["Past events",sorted.filter(past).reverse()]]){
+      node("h3",heading,board);const grid=node("div","",board);grid.className="recruit-event-grid";
+      if(!rows.length)node("p","No "+heading.toLowerCase()+".",grid);
+      for(const row of rows){
+        const card=node("article","",grid);
+        const image=node("img","",card);image.src="/assets/admin-icons/recruitment-event.png";image.alt="";
+        node("h4",row.name,card);
+        node("p",row.date+(row.endDate?" – "+row.endDate:"")+" · "+(row.start?(row.start+(row.end?" – "+row.end:"")+" ET"):"All day"),card);
+        const details=node("details","",card);node("summary","Edit event · "+row.status,details);
+        details.open=selected===row.id;editor(details,row);
+      }
+    }
   }
   function brothers(data,selected) {
     const profile=data.brothers.find(p=>p.id===selected)||{id:crypto.randomUUID(),revision:0,published:1};
@@ -47,17 +91,17 @@
     visible.disabled=Boolean(profile.alumni);
     if(profile.revision){
       const statusButton=document.createElement("button");statusButton.type="button";statusButton.className="secondary-btn";
-      statusButton.textContent=profile.alumni?"Restore to active membership":"Mark as alumni";
+      statusButton.textContent="Mark as alumni";
       fields.append(statusButton);
       statusButton.onclick=async()=>{
-        const action=profile.alumni?"restore this member to active status (initially hidden)":"mark this member as alumni and remove their public card and portrait";
+        const action="permanently remove this alumni profile from the admin and public rosters";
         const name=window.prompt("Type "+profile.name+" to "+action+".");
         if(name===null)return;
         if(name.trim()!==profile.name){notice.textContent="The name did not match. Membership status was unchanged.";return;}
         statusButton.disabled=true;
         try{
           await api("/api/admin/recruitment/alumni",{method:"PUT",body:JSON.stringify({id:profile.id,revision:profile.revision,alumni:profile.alumni?0:1,confirmedName:name})});
-          await load(profile.id,profile.alumni?"Restored. Select Show on Meet the Brothers to publish.":"Marked as alumni and removed from Meet the Brothers.");
+          await load(null,"Alumni profile removed.");
         }catch(error){notice.textContent=error.message;}finally{statusButton.disabled=false;}
       };
     }
@@ -117,7 +161,7 @@
   function section(){return ["events","contacts","brothers"].includes(location.hash.slice(1))?location.hash.slice(1):"brothers";}
   async function load(selected,message) {
     const stamp=++version, tab=section();
-    workspace.hidden=true;notice.textContent="Loading…";fields.replaceChildren();
+    workspace.hidden=true;document.querySelector("#eventBoard")?.remove();form.hidden=tab==="events";notice.textContent="Loading…";fields.replaceChildren();
     document.querySelector("#sectionTitle").textContent="Recruitment · "+tab;
     try {
       const data=await api("/api/admin/recruitment/"+tab);
