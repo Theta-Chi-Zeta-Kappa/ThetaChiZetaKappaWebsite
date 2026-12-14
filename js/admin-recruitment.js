@@ -17,9 +17,33 @@
   function note(text) {
     const p=document.createElement("p");p.textContent=text;fields.append(p);return p;
   }
+  function node(tag,text,parent){const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;}
+    function openDialog(launch,title,build){
+      const dialog=node("dialog","",launch.closest("#eventBoard"));
+      dialog.className="event-dialog";
+      dialog.setAttribute("aria-labelledby","event-dialog-title");
+      node("h3",title,dialog).id="event-dialog-title";
+      build(dialog);
+      const cancel=node("button","Cancel",dialog.querySelector("form"));
+      dialog.querySelector('[type="submit"]')?.after(cancel);
+      cancel.type="button";
+      cancel.className="secondary-btn";
+      cancel.onclick=()=>dialog.close();
+      dialog.oncancel=event=>{if(dialog.dataset.busy)event.preventDefault();};
+      function outside(event){
+        const rect=dialog.getBoundingClientRect();
+        return event.target===dialog && (event.clientX<rect.left || event.clientX>rect.right ||
+          event.clientY<rect.top || event.clientY>rect.bottom);
+      }
+      let startedOutside=false;
+      dialog.onpointerdown=event=>{startedOutside=outside(event);};
+      dialog.onclick=event=>{if(!dialog.dataset.busy && startedOutside && outside(event))dialog.close();};
+      dialog.onclose=()=>{dialog.remove();launch.focus();};
+      dialog.showModal();
+    }
   function events(data,assets,selected) {
     const board=document.createElement("div");board.id="eventBoard";workspace.append(board);
-    function node(tag,text,parent){const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;}
+
     node("h3","Calendar suffixes",board);
     node("p","(R) imports an event as a recruitment draft. (D) is reserved for Discord. (R) (D) includes both markers. Unmarked events stay off the recruitment calendar.",board);
     node("p",data.sync?.last_success?"Last calendar import: "+data.sync.last_success+" UTC":"Waiting for the first calendar sync.",board);
@@ -75,26 +99,7 @@
       launch.onclick=()=>openEditor(launch,{id:crypto.randomUUID(),revision:0,status:"draft"});
     }
     function openEditor(launch,row){
-      const dialog=node("dialog","",board);
-      dialog.className="event-dialog";
-      dialog.setAttribute("aria-labelledby","event-dialog-title");
-      node("h3",row.revision?"Edit event":"Add Event",dialog).id="event-dialog-title";
-      editor(dialog,row);
-      const cancel=node("button","Cancel",dialog.querySelector("form"));
-      dialog.querySelector('[type="submit"]').after(cancel);
-      cancel.type="button";
-      cancel.className="secondary-btn";
-      cancel.onclick=()=>dialog.close();
-      function outside(event){
-        const rect=dialog.getBoundingClientRect();
-        return event.target===dialog && (event.clientX<rect.left || event.clientX>rect.right ||
-          event.clientY<rect.top || event.clientY>rect.bottom);
-      }
-      let startedOutside=false;
-      dialog.onpointerdown=event=>{startedOutside=outside(event);};
-      dialog.onclick=event=>{if(startedOutside && outside(event))dialog.close();};
-      dialog.onclose=()=>{dialog.remove();launch.focus();};
-      dialog.showModal();
+      openDialog(launch,row.revision?"Edit event":"Add Event",dialog=>editor(dialog,row));
     }
     const sorted=[...data.events].sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start)||a.name.localeCompare(b.name));
     for(const [heading,rows] of [["Upcoming events",sorted.filter(e=>!past(e))],["Past events",sorted.filter(past).reverse()]]){
@@ -114,19 +119,90 @@
       }
     }
   }
-  function brothers(data,selected) {
-    const profile=data.brothers.find(p=>p.id===selected)||{id:crypto.randomUUID(),revision:0,published:1};
-    const choice=field("Brother profile","",selected||"",[["","Add brother"],...data.brothers.map(p=>[p.id,p.name+(p.alumni?" (alumni)":p.published?"":" (hidden)")])]);
-    choice.onchange=()=>{fields.replaceChildren();brothers(data,choice.value);};
+  function brothers(data){
+    const board=node("div","",workspace);board.id="eventBoard";
+    const orderPanel=document.createElement("details"),summary=document.createElement("summary");
+    summary.textContent="Officer position order";orderPanel.append(summary);board.prepend(orderPanel);
+    const label=document.createElement("label");label.textContent="Positions, highest priority first (one per line)";
+    const order=document.createElement("textarea");order.rows=9;order.value=data.positions.join("\n");
+    label.append(order);orderPanel.append(label);
+    const orderButton=document.createElement("button");orderButton.type="button";orderButton.className="secondary-btn";orderButton.textContent="Save position order";orderPanel.append(orderButton);
+    orderButton.onclick=async()=>{
+      const positions=order.value.split("\n").map(p=>p.trim()).filter(Boolean);
+      orderButton.disabled=true;
+      try{
+        await api("/api/admin/recruitment/position-order",{method:"PUT",body:JSON.stringify({positions,revision:data.orderRevision})});
+        data.positions=positions;data.orderRevision++;
+        notice.textContent="Position order saved.";
+      }catch(error){notice.textContent=error.message;}finally{orderButton.disabled=false;}
+    };
+    const chosen=new Set();
+    const review=node("button","Remove selected (0)",board);
+    review.className="secondary-btn";review.disabled=true;
+    const grid=node("div","",board);grid.className="recruit-event-grid brother-grid";
+    const add=node("button","",grid);add.className="add-event-card";
+    add.setAttribute("aria-haspopup","dialog");
+    node("span","+",add).setAttribute("aria-hidden","true");node("strong","Add Brother",add);
+    add.onclick=()=>openDialog(add,"Add Brother",dialog=>brotherEditor(dialog,data,{id:crypto.randomUUID(),revision:0,published:1}));
+    for(const person of data.brothers){
+      const card=node("article","",grid);
+      const pick=node("input","",card);pick.type="checkbox";pick.className="brother-select";
+      pick.setAttribute("aria-label","Select "+person.name);
+      pick.onchange=()=>{
+        if(pick.checked)chosen.add(person);else chosen.delete(person);
+        review.textContent="Remove selected ("+chosen.size+")";review.disabled=!chosen.size;
+      };
+      const photo=node("img","",card);photo.alt="";
+      const fallback="/assets/admin-icons/recruitment-event.png";
+      photo.onerror=()=>{photo.onerror=null;photo.src=fallback;};
+      photo.src=person.portrait && person.published
+        ? window.TCZK_ADMIN_API+"/api/public/recruitment/brothers/"+encodeURIComponent(person.id)+"/photo?v="+encodeURIComponent(person.portrait)
+        : fallback;
+      node("h4",person.name,card);node("p",person.position||"Brother",card);
+      if(!person.published)node("small","Hidden from public roster",card);
+      const edit=node("button","Edit Brother",card);edit.className="secondary-btn";
+      edit.setAttribute("aria-haspopup","dialog");
+      edit.onclick=()=>openDialog(edit,"Edit Brother",dialog=>brotherEditor(dialog,data,person));
+    }
+    review.onclick=()=>openDialog(review,"Remove selected brothers",dialog=>{
+      const form=node("form","",dialog),people=[...chosen];
+      node("p","Permanently remove these profiles from the admin and public rosters? This cannot be undone.",form);
+      const list=node("ul","",form);for(const person of people)node("li",person.name,list);
+      const phrase="REMOVE "+people.length;
+      const confirmation=field("Type "+phrase+" to confirm","text","",null,form);
+      const submit=node("button","Permanently remove "+people.length,form);
+      submit.type="submit";submit.className="danger-btn";submit.disabled=true;
+      confirmation.oninput=()=>{submit.disabled=confirmation.value!==phrase;};
+      form.onsubmit=async event=>{
+        event.preventDefault();
+        if(dialog.dataset.busy || confirmation.value!==phrase)return;
+        dialog.dataset.busy="true";
+        for(const control of form.elements)control.disabled=true;
+        let count=0;
+        try{
+          for(const person of people){
+            await api("/api/admin/recruitment/alumni",{method:"PUT",body:JSON.stringify({id:person.id,revision:person.revision,alumni:1,confirmedName:person.name})});
+            count++;
+          }
+          await load(null,"Removed "+count+" selected profiles.");
+        }catch(err){
+          await load(null,"Removal stopped. Confirmed removals: "+count+" of "+people.length+". "+err.message+" Review the refreshed roster before retrying.");
+        }
+      };
+    });
+  }
+  function brotherEditor(dialog,data,profile){
+    const fields=node("form","",dialog);
+    const error=node("p","",fields);error.setAttribute("role","alert");
     const inputs={};
     for(const [key,label] of [["name","Name"],["major","Major"],["gradYear","Graduation year"],["position","Position"]]) {
-      inputs[key]=field(label,"text",profile[key]);inputs[key].maxLength=200;
+      inputs[key]=field(label,"text",profile[key],null,fields);inputs[key].maxLength=200;
     }
     inputs.name.required=true;
     const suggestions=document.createElement("datalist");suggestions.id="officer-position-list";
     const refreshSuggestions=()=>suggestions.replaceChildren(...data.positions.map(name=>new Option(name)));
     refreshSuggestions();fields.append(suggestions);inputs.position.setAttribute("list",suggestions.id);
-    const visible=field("Show on Meet the Brothers","checkbox",profile.published);
+    const visible=field("Show on Meet the Brothers","checkbox",profile.published,null,fields);
     visible.disabled=Boolean(profile.alumni);
     if(profile.revision){
       const statusButton=document.createElement("button");statusButton.type="button";statusButton.className="secondary-btn";
@@ -136,15 +212,15 @@
         const action="permanently remove this alumni profile from the admin and public rosters";
         const name=window.prompt("Type "+profile.name+" to "+action+".");
         if(name===null)return;
-        if(name.trim()!==profile.name){notice.textContent="The name did not match. Membership status was unchanged.";return;}
+        if(name.trim()!==profile.name){error.textContent="The name did not match. Membership status was unchanged.";return;}
         statusButton.disabled=true;
         try{
           await api("/api/admin/recruitment/alumni",{method:"PUT",body:JSON.stringify({id:profile.id,revision:profile.revision,alumni:profile.alumni?0:1,confirmedName:name})});
           await load(null,"Alumni profile removed.");
-        }catch(error){notice.textContent=error.message;}finally{statusButton.disabled=false;}
+        }catch(error){error.textContent=error.message;}finally{statusButton.disabled=false;}
       };
     }
-    const upload=field("Portrait (JPEG, PNG or WebP, up to 5 MB)","file","");
+    const upload=field("Portrait (JPEG, PNG or WebP, up to 5 MB)","file","",null,fields);
     upload.accept="image/jpeg,image/png,image/webp";
     const preview=document.createElement("img");preview.alt="Portrait preview";
     preview.hidden=true;fields.append(preview);
@@ -159,30 +235,21 @@
         const reader=new FileReader();reader.onload=()=>{preview.src=reader.result;preview.hidden=false;};reader.readAsDataURL(file);
       }
     };
-    const remove=profile.portrait?field("Remove current portrait","checkbox",false):null;
-    const orderPanel=document.createElement("details"),summary=document.createElement("summary");
-    summary.textContent="Officer position order";orderPanel.append(summary);fields.prepend(orderPanel);
-    const label=document.createElement("label");label.textContent="Positions, highest priority first (one per line)";
-    const order=document.createElement("textarea");order.rows=9;order.value=data.positions.join("\n");
-    label.append(order);orderPanel.append(label);
-    const orderButton=document.createElement("button");orderButton.type="button";orderButton.className="secondary-btn";orderButton.textContent="Save position order";orderPanel.append(orderButton);
-    orderButton.onclick=async()=>{
-      const positions=order.value.split("\n").map(p=>p.trim()).filter(Boolean);
-      orderButton.disabled=true;
-      try{
-        await api("/api/admin/recruitment/position-order",{method:"PUT",body:JSON.stringify({positions,revision:data.orderRevision})});
-        data.positions=positions;data.orderRevision++;refreshSuggestions();
-        notice.textContent="Position order saved.";
-      }catch(error){notice.textContent=error.message;}finally{orderButton.disabled=false;}
-    };
-    save=()=>{
+    const remove=profile.portrait?field("Remove current portrait","checkbox",false,null,fields):null;
+    const submit=node("button","Save changes",fields);submit.type="submit";submit.className="primary-btn";
+    fields.onsubmit=async event=>{
+      event.preventDefault();submit.disabled=true;
       const body=new FormData();
       for(const [key,input] of Object.entries(inputs))body.set(key,input.value);
       body.set("id",profile.id);body.set("revision",profile.revision);
       body.set("published",visible.checked?"1":"0");
       if(upload.files[0])body.set("photo",upload.files[0]);
       if(remove?.checked)body.set("removePhoto","1");
-      return body;
+      try{
+        await api("/api/admin/recruitment/brothers",{method:"PUT",body});
+        await load(null,"Changes saved.");
+      }catch(err){error.textContent=err.message;}finally{submit.disabled=false;}
+
     };
   }
   function contacts(data) {
@@ -200,7 +267,7 @@
   function section(){return ["events","contacts","brothers"].includes(location.hash.slice(1))?location.hash.slice(1):"brothers";}
   async function load(selected,message) {
     const stamp=++version, tab=section();
-    workspace.hidden=true;document.querySelector("#eventBoard")?.remove();form.hidden=tab==="events";notice.textContent="Loading…";fields.replaceChildren();
+    workspace.hidden=true;document.querySelector("#eventBoard")?.remove();form.hidden=tab!=="contacts";notice.textContent="Loading…";fields.replaceChildren();
     document.querySelector("#sectionTitle").textContent="Recruitment · "+tab;
     try {
       const data=await api("/api/admin/recruitment/"+tab);
