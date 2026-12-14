@@ -29,6 +29,11 @@
     function past(e){const last=e.endDate||e.date;return last<day || (last===day && e.end && e.end<=time);}
     function editor(details,row){
       const edit=document.createElement("form");details.append(edit);
+      function showError(error){
+        const message=edit.querySelector('[role="alert"]')||node("p","",edit);
+        message.setAttribute("role","alert");
+        message.textContent=error.message;
+      }
       const inputs={};
       for(const [k,label,type] of [["name","Title","text"],["date","Date","date"],["endDate","End date (if different)","date"],["start","Start time","time"],["end","End time","time"],["location","Location","text"],["description","Description","textarea"],["link","Optional event link","url"]]){
         inputs[k]=field(label,type,row[k],null,edit);inputs[k].required=["name","date"].includes(k);
@@ -48,13 +53,7 @@
         const body={id:row.id,revision:row.revision,showPast:Number(showPast.checked)};
         for(const [key,input] of Object.entries(inputs))body[key]=input.value;
         try{await api("/api/admin/recruitment/events",{method:"PUT",body:JSON.stringify(body)});await load(row.id,"Changes saved.");}
-        catch(error){
-          if(details.tagName==="DIALOG"){
-            const message=edit.querySelector('[role="alert"]')||node("p","",edit);
-            message.setAttribute("role","alert");
-            message.textContent=error.message;
-          }else notice.textContent=error.message;
-        }finally{submit.disabled=false;}
+        catch(error){showError(error);}finally{submit.disabled=false;}
       };
       if(row.revision){
         const del=node("button","Delete event permanently",edit);del.type="button";del.className="danger-btn";
@@ -62,7 +61,7 @@
           if(!confirm('Permanently delete "'+row.name+'"? Calendar sync will not reimport this occurrence.'))return;
           del.disabled=true;
           try{await api("/api/admin/recruitment/delete-event",{method:"PUT",body:JSON.stringify({id:row.id,revision:row.revision})});await load(null,"Event deleted.");}
-          catch(error){notice.textContent=error.message;}finally{del.disabled=false;}
+          catch(error){showError(error);}finally{del.disabled=false;}
         };
       }
     }
@@ -73,27 +72,29 @@
       launch.setAttribute("aria-haspopup","dialog");
       node("span","+",launch).setAttribute("aria-hidden","true");
       node("strong","Add Event",launch);
-      launch.onclick=()=>{
-        const dialog=node("dialog","",board);
-        dialog.className="event-dialog";
-        dialog.setAttribute("aria-labelledby","add-event-title");
-        node("h3","Add Event",dialog).id="add-event-title";
-        editor(dialog,{id:crypto.randomUUID(),revision:0,status:"draft"});
-        const cancel=node("button","Cancel",dialog.querySelector("form"));
-        cancel.type="button";
-        cancel.className="secondary-btn";
-        cancel.onclick=()=>dialog.close();
-        function outside(event){
-          const rect=dialog.getBoundingClientRect();
-          return event.target===dialog && (event.clientX<rect.left || event.clientX>rect.right ||
-            event.clientY<rect.top || event.clientY>rect.bottom);
-        }
-        let startedOutside=false;
-        dialog.onpointerdown=event=>{startedOutside=outside(event);};
-        dialog.onclick=event=>{if(startedOutside && outside(event))dialog.close();};
-        dialog.onclose=()=>{dialog.remove();launch.focus();};
-        dialog.showModal();
-      };
+      launch.onclick=()=>openEditor(launch,{id:crypto.randomUUID(),revision:0,status:"draft"});
+    }
+    function openEditor(launch,row){
+      const dialog=node("dialog","",board);
+      dialog.className="event-dialog";
+      dialog.setAttribute("aria-labelledby","event-dialog-title");
+      node("h3",row.revision?"Edit event":"Add Event",dialog).id="event-dialog-title";
+      editor(dialog,row);
+      const cancel=node("button","Cancel",dialog.querySelector("form"));
+      dialog.querySelector('[type="submit"]').after(cancel);
+      cancel.type="button";
+      cancel.className="secondary-btn";
+      cancel.onclick=()=>dialog.close();
+      function outside(event){
+        const rect=dialog.getBoundingClientRect();
+        return event.target===dialog && (event.clientX<rect.left || event.clientX>rect.right ||
+          event.clientY<rect.top || event.clientY>rect.bottom);
+      }
+      let startedOutside=false;
+      dialog.onpointerdown=event=>{startedOutside=outside(event);};
+      dialog.onclick=event=>{if(startedOutside && outside(event))dialog.close();};
+      dialog.onclose=()=>{dialog.remove();launch.focus();};
+      dialog.showModal();
     }
     const sorted=[...data.events].sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start)||a.name.localeCompare(b.name));
     for(const [heading,rows] of [["Upcoming events",sorted.filter(e=>!past(e))],["Past events",sorted.filter(past).reverse()]]){
@@ -102,11 +103,14 @@
       else if(!rows.length)node("p","No "+heading.toLowerCase()+".",grid);
       for(const row of rows){
         const card=node("article","",grid);
-        const image=node("img","",card);image.src="/assets/admin-icons/recruitment-event.webp";image.alt="";
+        const image=node("img","",card);image.src="/assets/admin-icons/recruitment-event.png";image.alt="";
         node("h4",row.name,card);
         node("p",row.date+(row.endDate?" – "+row.endDate:"")+" · "+(row.start?(row.start+(row.end?" – "+row.end:"")+" ET"):"All day"),card);
-        const details=node("details","",card);node("summary","Edit event · "+row.status,details);
-        details.open=selected===row.id;editor(details,row);
+        const launch=node("button","Edit event · "+row.status,card);
+        launch.type="button";
+        launch.className="secondary-btn";
+        launch.setAttribute("aria-haspopup","dialog");
+        launch.onclick=()=>openEditor(launch,row);
       }
     }
   }
