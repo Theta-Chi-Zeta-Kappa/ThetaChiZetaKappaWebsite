@@ -83,7 +83,7 @@
     if (!recruitment) return;
     nav.replaceChildren();
     nav.setAttribute('aria-label','Recruitment site navigation');
-    for (const name of ['Brothers','Events','Contacts']) {
+    for (const name of ['Brothers','Events']) {
       const link=document.createElement('a');
       link.className='admin-nav-primary';
       link.href='#'+name.toLowerCase();link.textContent=name;
@@ -92,7 +92,7 @@
     }
     function highlight() {
       for (const link of nav.children) {
-        const active=link.hash===(['#events','#contacts'].includes(location.hash)?location.hash:'#brothers');
+        const active=link.hash===(location.hash==='#events'?location.hash:'#brothers');
         link.classList.toggle('active',active);
         if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
       }

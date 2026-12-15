@@ -1,10 +1,10 @@
 (() => {
   const api=window.TCZKAdminAuth.api;
-  const fields=document.querySelector("#fields"), notice=document.querySelector("#notice");
-  const workspace=document.querySelector("#workspace"), form=document.querySelector("#editor");
-  let version=0, save;
+  const notice=document.querySelector("#notice");
+  const workspace=document.querySelector("#workspace");
+  let version=0;
 
-  function field(label,type,value,choices,parent=fields) {
+  function field(label,type,value,choices,parent) {
     const wrap=document.createElement("label");
     wrap.textContent=label;
     const input=document.createElement(choices?"select":type==="textarea"?"textarea":"input");
@@ -13,9 +13,6 @@
     if (type==="checkbox") input.checked=Boolean(value);
     else input.value=value??"";
     wrap.append(input); parent.append(wrap); return input;
-  }
-  function note(text) {
-    const p=document.createElement("p");p.textContent=text;fields.append(p);return p;
   }
   function node(tag,text,parent){const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;}
     function openDialog(launch,title,build){
@@ -269,22 +266,10 @@
 
     };
   }
-  function contacts(data) {
-    note("These names are public. Both contacts share the chapter recruitment alias. Adding a name does not add a forwarding recipient.");
-    note(data.alias || "The recruitment alias is currently unavailable. Visitors can use the interest form.");
-    const first=field("Primary recruitment chair","text",data.primaryName);first.required=true;
-    const second=field("Secondary public contact (optional)","text",data.secondaryName);
-    const p=note("P0 and P1 administrators manage the single private forwarding destination in Site Tools.");
-    const user=window.TCZKAdminAuth.storedUser();
-    if (user?.role==="admin" && [0,1].includes(Number(user.priority))) {
-      const link=document.createElement("a");link.href="/admin/settings/";link.textContent="Open Site Tools";p.append(" ",link);
-    }
-    save=()=>({primaryName:first.value,secondaryName:second.value,revision:data.revision});
-  }
-  function section(){return ["events","contacts","brothers"].includes(location.hash.slice(1))?location.hash.slice(1):"brothers";}
+  function section(){return location.hash==="#events"?"events":"brothers";}
   async function load(selected,message) {
     const stamp=++version, tab=section();
-    workspace.hidden=true;document.querySelector("#eventBoard")?.remove();form.hidden=tab!=="contacts";notice.textContent="Loading…";fields.replaceChildren();
+    workspace.hidden=true;document.querySelector("#eventBoard")?.remove();notice.textContent="Loading…";
     document.querySelector("#sectionTitle").textContent="Recruitment · "+tab;
     try {
       const data=await api("/api/admin/recruitment/"+tab);
@@ -292,19 +277,9 @@
       if (stamp!==version) return;
       if (tab==="events") events(data,assets,selected);
       if (tab==="brothers") brothers(data,selected);
-      if (tab==="contacts") contacts(data);
       workspace.hidden=false;notice.textContent=message||"";
     } catch(error){if(stamp===version)notice.textContent=error.message;}
   }
-  form.onsubmit=async event=>{
-    event.preventDefault();const tab=section(),body=save(),stamp=version;
-    const button=form.querySelector('button[type="submit"]');button.disabled=true;
-    try {
-      await api("/api/admin/recruitment/"+tab,{method:"PUT",body:body instanceof FormData?body:JSON.stringify(body)});
-      if(stamp===version)await load(body instanceof FormData?body.get("id"):body.slot||body.id,"Changes saved.");
-    } catch(error){if(stamp===version)notice.textContent=error.message;}
-    finally {button.disabled=false;}
-  };
   window.addEventListener("hashchange",()=>load());
   load();
 })();
