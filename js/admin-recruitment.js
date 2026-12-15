@@ -133,6 +133,7 @@
       try{
         await api("/api/admin/recruitment/position-order",{method:"PUT",body:JSON.stringify({positions,revision:data.orderRevision})});
         data.positions=positions;data.orderRevision++;
+        sortCards();
         notice.textContent="Position order saved.";
       }catch(error){notice.textContent=error.message;}finally{orderButton.disabled=false;}
     };
@@ -144,8 +145,23 @@
     add.setAttribute("aria-haspopup","dialog");
     node("span","+",add).setAttribute("aria-hidden","true");node("strong","Add Brother",add);
     add.onclick=()=>openDialog(add,"Add Brother",dialog=>brotherEditor(dialog,data,{id:crypto.randomUUID(),revision:0,published:1}));
+    const cards=new Map();
+    function sortCards(){
+      // Match D1 lower(trim(position)), which folds ASCII letters and trims spaces.
+      const key=value=>String(value??"").replace(/^ +| +$/g,"").replace(/[A-Z]/g,ch=>ch.toLowerCase());
+      const ranks=new Map(data.positions.map((position,index)=>[key(position),index]));
+      function rank(person){
+        const position=key(person.position);
+        if(!position)return ranks.size+1;
+        return ranks.get(position)??ranks.size;
+      }
+      // The API returns the roster in sort_order, id order within each active roster.
+      const sorted=[...data.brothers].sort((a,b)=>rank(a)-rank(b));
+      for(const person of sorted)grid.append(cards.get(person));
+    }
     for(const person of data.brothers){
       const card=node("article","",grid);
+      cards.set(person,card);
       const pick=node("input","",card);pick.type="checkbox";pick.className="brother-select";
       pick.setAttribute("aria-label","Select "+person.name);
       pick.onchange=()=>{
@@ -164,6 +180,7 @@
       edit.setAttribute("aria-haspopup","dialog");
       edit.onclick=()=>openDialog(edit,"Edit Brother",dialog=>brotherEditor(dialog,data,person));
     }
+    sortCards();
     review.onclick=()=>openDialog(review,"Remove selected brothers",dialog=>{
       const form=node("form","",dialog),people=[...chosen];
       node("p","Permanently remove these profiles from the admin and public rosters? This cannot be undone.",form);
