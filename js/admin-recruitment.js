@@ -108,7 +108,7 @@
       else if(!rows.length)node("p","No "+heading.toLowerCase()+".",grid);
       for(const row of rows){
         const card=node("article","",grid);
-        const image=node("img","",card);image.src="/assets/admin-icons/recruitment-event.png";image.alt="";
+        const image=node("img","",card);image.src="/assets/admin-icons/recruitment-event.webp";image.alt="";
         node("h4",row.name,card);
         node("p",row.date+(row.endDate?" – "+row.endDate:"")+" · "+(row.start?(row.start+(row.end?" – "+row.end:"")+" ET"):"All day"),card);
         const launch=node("button","Edit event · "+row.status,card);
