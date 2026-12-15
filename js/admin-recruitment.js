@@ -166,7 +166,7 @@
         review.textContent="Remove selected ("+chosen.size+")";review.disabled=!chosen.size;
       };
       const photo=node("img","",card);photo.alt="";
-      const fallback="/assets/admin-icons/recruitment-event.png";
+      const fallback="/assets/admin-icons/recruitment-event.webp";
       photo.onerror=()=>{photo.onerror=null;photo.src=fallback;};
       photo.src=person.portrait && person.published
         ? window.TCZK_ADMIN_API+"/api/public/recruitment/brothers/"+encodeURIComponent(person.id)+"/photo?v="+encodeURIComponent(person.portrait)
